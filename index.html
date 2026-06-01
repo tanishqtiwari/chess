@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Abyss Chess Void</title>
+  <title>Abyss Chess Premium Void</title>
   
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Nosifer&display=swap');
@@ -14,9 +15,9 @@
       --blood: #ff1a2e;
       --deepred: #a00;
       --void: #0a0000;
+      --darkgray: #140000;
     }
 
-    /* Prevent accidental pulling/overscroll bounces on mobile layouts */
     html, body {
       overflow-x: hidden;
       position: relative;
@@ -34,14 +35,13 @@
       flex-direction: column;
       align-items: center;
       box-sizing: border-box;
-      padding: 20px;
+      padding: 15px;
     }
 
-    /* Force full-bleed app locking when the match goes live */
     body.game-layout-active {
       height: 100vh;
       overflow: hidden;
-      justify-content: center;
+      justify-content: flex-start;
       padding: 10px;
     }
 
@@ -50,63 +50,43 @@
       color: var(--blood);
       text-shadow: 3px 3px 0 #000;
       letter-spacing: 2px;
-      margin-top: 0;
-      margin-bottom: 10px;
+      margin: 5px 0 10px 0;
+      font-size: 2rem;
       text-align: center;
     }
 
-    .meta-panel {
-      background: #140000;
-      border: 2px solid var(--deepred);
-      border-radius: 8px;
-      padding: 15px;
-      max-width: 450px;
+    /* --- GAME ARENA GRID SYSTEM --- */
+    .game-arena {
+      display: none;
+      grid-template-columns: 1fr 320px;
+      gap: 15px;
+      max-width: 1100px;
       width: 100%;
-      text-align: center;
-      box-shadow: 0 0 20px rgba(255, 26, 46, 0.2);
-      margin-bottom: 20px;
+      height: calc(100vh - 100px);
       box-sizing: border-box;
     }
 
-    input {
-      background: #000;
-      color: #ff8888;
-      border: 2px solid #660000;
-      border-radius: 6px;
-      padding: 10px;
-      font-family: 'Creepster', sans-serif;
-      font-size: 1.1rem;
-      width: 90%;
-      margin-bottom: 12px;
-      text-align: center;
-      box-sizing: border-box;
+    @media (max-width: 850px) {
+      .game-arena {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        height: auto;
+        overflow-y: auto;
+      }
+      body.game-layout-active { height: auto; overflow: auto; }
     }
 
-    button {
-      background: #220000;
-      color: #ffbbbb;
-      border: 2px solid var(--blood);
-      border-radius: 6px;
-      padding: 10px 20px;
-      font-family: 'Creepster', sans-serif;
-      font-size: 1.2rem;
-      cursor: pointer;
-      transition: all 0.3s;
-      margin: 5px;
-    }
-
-    button:hover {
-      background: var(--blood);
-      color: #000;
-      box-shadow: 0 0 15px #ff1a2e;
+    .board-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
     }
 
     #boardWrapper {
-      max-width: 420px;
+      max-width: 460px;
       width: 100%;
       position: relative;
-      display: none; 
-      /* CRITICAL: Disables browser touch-gesture scrolling inside the chess arena bounds */
       touch-action: none; 
       user-select: none;
       -webkit-user-select: none;
@@ -121,55 +101,191 @@
 
     .white-1e1d7 { background-color: #ffcccc !important; }
     .black-1e1d7 { background-color: #550000 !important; }
+    .highlight-last-move { box-shadow: inset 0 0 3px 3px rgba(255, 26, 46, 0.7); background-color: rgba(255, 26, 46, 0.3) !important; }
 
-    .status-text {
-      font-size: 1.4rem;
-      color: #ff8888;
-      margin-top: 15px;
-      min-height: 35px;
-      text-shadow: 0 0 5px #000;
+    /* --- TIMERS & CLOCKS --- */
+    .clocks-container {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 460px;
+      margin-bottom: 8px;
+    }
+
+    .chess-clock {
+      background: #000;
+      border: 2px solid #440000;
+      color: #ff5555;
+      padding: 6px 14px;
+      font-size: 1.5rem;
+      border-radius: 6px;
+      min-width: 80px;
       text-align: center;
     }
-
-    .game-info {
-      font-family: system-ui, sans-serif;
-      font-size: 0.95rem;
-      color: #aaa;
-      margin-top: 5px;
+    .chess-clock.active-turn {
+      border-color: var(--blood);
+      color: #fff;
+      box-shadow: 0 0 15px rgba(255, 26, 46, 0.4);
     }
 
-    .waiting-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(10, 0, 0, 0.95);
-      z-index: 9999;
+    /* --- SIDE PANEL CONTROL HUB --- */
+    .control-hub {
+      background: var(--darkgray);
+      border: 2px solid var(--deepred);
+      border-radius: 8px;
       display: flex;
       flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      box-shadow: 0 0 20px rgba(255, 26, 46, 0.2);
+    }
+
+    .hub-tabs {
+      display: flex;
+      border-bottom: 2px solid var(--deepred);
+      background: #000;
+    }
+
+    .hub-tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #aa0000;
+      padding: 10px;
+      cursor: pointer;
+      font-family: 'Creepster', sans-serif;
+      font-size: 1.1rem;
+      position: relative; /* Required for absolute positioning of badge */
+    }
+    .hub-tab-btn.active {
+      color: var(--blood);
+      background: var(--darkgray);
+      text-shadow: 0 0 8px var(--blood);
+    }
+
+    /* Message Badge Styling */
+    .msg-badge {
+      position: absolute;
+      top: 3px;
+      right: 15px;
+      background-color: var(--blood);
+      color: #000;
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: bold;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
       align-items: center;
       justify-content: center;
+      padding: 2px;
+      box-shadow: 0 0 5px var(--blood);
+      border: 1px solid #000;
+      text-shadow: none;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+
+    .panel-content {
+      flex: 1;
       display: none;
+      flex-direction: column;
+      padding: 10px;
+      overflow-y: auto;
     }
+    .panel-content.active { display: flex; }
 
-    .waiting-content {
-      text-align: center;
-      padding: 20px;
+    .history-moves-grid {
+      display: grid;
+      grid-template-columns: 40px 1fr 1fr;
+      gap: 5px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.95rem;
+      color: #ccc;
     }
+    .history-index { color: #666; text-align: center; }
 
-    .pulse-text {
-      font-size: 2rem;
-      color: var(--blood);
-      text-shadow: 0 0 10px var(--blood);
-      animation: pulse 1.5s infinite alternate;
-      margin-bottom: 20px;
+    .chat-messages-area {
+      flex: 1;
+      background: #050000;
+      border: 1px solid #330000;
+      border-radius: 4px;
+      padding: 8px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+      min-height: 150px;
     }
+    .chat-msg { word-break: break-all; }
+    .chat-msg .author-tag { font-weight: bold; color: var(--blood); }
 
-    @keyframes pulse {
-      from { transform: scale(0.95); opacity: 0.7; }
-      to { transform: scale(1.05); opacity: 1; }
+    .chat-input-row { display: flex; gap: 6px; margin-top: 8px; }
+    .chat-input-row input { flex: 1; margin: 0; text-align: left; padding: 6px; font-family: system-ui, sans-serif; }
+    .chat-input-row button { margin: 0; padding: 6px 12px; }
+
+    .action-deck {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      background: #000;
+      border-top: 2px solid var(--deepred);
     }
+    .action-row { display: flex; gap: 6px; }
+    .action-deck button { flex: 1; margin: 0; font-size: 0.95rem; padding: 8px; }
+    .btn-exit { background: #440000; border-color: #aa0000; color: #ffaaaa; font-size: 1.05rem !important; }
+    .btn-exit:hover { background: var(--blood); color: #000; }
+
+    .promo-modal {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+    }
+    .promo-piece {
+      width: 65px; height: 65px;
+      background: #220000; border: 2px solid var(--blood); border-radius: 8px;
+      cursor: pointer;
+    }
+    .promo-piece:hover { background: var(--blood); }
+    .promo-piece img { width: 100%; height: 100%; }
+
+    .meta-panel {
+      background: var(--darkgray); border: 2px solid var(--deepred); border-radius: 8px;
+      padding: 20px; max-width: 450px; width: 100%; text-align: center;
+      box-shadow: 0 0 20px rgba(255, 26, 46, 0.2); box-sizing: border-box; margin-top: 40px;
+    }
+    input {
+      background: #000; color: #ff8888; border: 2px solid #660000;
+      border-radius: 6px; padding: 10px; font-family: 'Creepster', sans-serif;
+      font-size: 1.1rem; width: 90%; margin-bottom: 12px; text-align: center; box-sizing: border-box;
+    }
+    button {
+      background: #220000; color: #ffbbbb; border: 2px solid var(--blood);
+      border-radius: 6px; padding: 10px 20px; font-family: 'Creepster', sans-serif;
+      font-size: 1.2rem; cursor: pointer; transition: all 0.3s; margin: 5px;
+    }
+    button:hover { background: var(--blood); color: #000; box-shadow: 0 0 15px #ff1a2e; }
+
+    .status-text { font-size: 1.4rem; color: #ff8888; margin-top: 10px; min-height: 35px; text-align: center; }
+
+    .waiting-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(10, 0, 0, 0.95); z-index: 9999;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .pulse-text { font-size: 2rem; color: var(--blood); animation: pulse 1.5s infinite alternate; text-align: center; }
+    @keyframes pulse { from { transform: scale(0.95); opacity: 0.7; } to { transform: scale(1.05); opacity: 1; } }
   </style>
 </head>
 <body>
@@ -179,37 +295,74 @@
   <div class="meta-panel" id="setupView">
     <input type="text" id="gameIdInput" placeholder="ENTER UNIQUE ROOM ID">
     <br>
-    <button onclick="startMatchmaking()">JOIN THE MATCH</button>
-  </div>
-  
-  <div class="meta-panel" id="gameActiveView" style="display: none;">
-    <div id="roomDisplay" style="color: #fff; font-size: 1.2rem;">ROOM: -</div>
-    <div id="roleDisplay" class="game-info">YOUR TEAM: -</div>
-    <button onclick="exitGame()" style="padding: 5px 12px; font-size: 0.9rem; margin-top: 8px;">FORFEIT / EXIT</button>
+    <button onclick="startMatchmaking()">JOIN THE MATCH BOUNDS</button>
   </div>
 
-  <div id="boardWrapper">
-    <div id="board"></div>
-  </div>
+  <div class="game-arena" id="gameArena">
+    
+    <div class="board-container">
+      <div class="clocks-container">
+        <div id="clockOpponent" class="chess-clock">10:00</div>
+        <div id="roomMetaDisplay" style="font-family:system-ui; color:#666; font-size:0.9rem; display:flex; align-items:center;">ROOM: -</div>
+        <div id="clockPlayer" class="chess-clock">10:00</div>
+      </div>
 
-  <div id="status" class="status-text">Enter a Room ID above to begin your match...</div>
+      <div id="boardWrapper">
+        <div id="board"></div>
+        <div id="promoModal" class="promo-modal"></div>
+      </div>
+      
+      <div id="status" class="status-text">WAITING LAYER SYNC...</div>
+    </div>
+
+    <div class="control-hub">
+      <div class="hub-tabs">
+        <button id="tabMovesBtn" class="hub-tab-btn active" onclick="switchHubTab('moves')"><i class="fa-solid fa-list-ol"></i> MOVES</button>
+        <button id="tabChatBtn" class="hub-tab-btn" onclick="switchHubTab('chat')">
+          <i class="fa-solid fa-comment-dots"></i> VOID CHAT
+          <span id="chat-badge" class="msg-badge hidden">0</span>
+        </button>
+      </div>
+
+      <div id="panelMoves" class="panel-content active">
+        <div class="history-moves-grid" id="historyLogTarget"></div>
+      </div>
+
+      <div id="panelChat" class="panel-content">
+        <div class="chat-messages-area" id="chatContainer"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInputMessage" placeholder="Inject words into the void..." onkeydown="if(event.key==='Enter') dispatchChatMessage()">
+          <button onclick="dispatchChatMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>
+
+      <div class="action-deck">
+        <div class="action-row">
+          <button onclick="proposeDraw()"><i class="fa-solid fa-handshake"></i> DRAW</button>
+          <button onclick="triggerResignation()"><i class="fa-solid fa-flag"></i> RESIGN</button>
+        </div>
+        <button onclick="exitGame(true)" class="btn-exit"><i class="fa-solid fa-skull-crossbones"></i> ABANDON MATCH / ERASE ROOM</button>
+      </div>
+    </div>
+
+  </div>
 
   <div id="waitingScreen" class="waiting-overlay">
-    <div class="waiting-content">
+    <div style="text-align: center; padding: 20px;">
       <div class="pulse-text">WAITING FOR TEAMMATE...</div>
-      <div id="waitingRoomDetails" class="game-info" style="font-size: 1.2rem;">ROOM ID: -</div>
-      <p style="color: #666; font-family: system-ui;">The void will split into full-screen battlegrounds once your opponent steps in.</p>
-      <button onclick="exitGame()">ABANDON ROOM</button>
+      <div id="waitingRoomDetails" style="font-family:system-ui; color:#aaa; font-size:1.2rem; margin-top:10px;">ROOM ID: -</div>
+      <button onclick="exitGame(false)" style="margin-top:25px;">ABANDON ROOM</button>
     </div>
   </div>
 
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, doc, setDoc, onSnapshot, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot, updateDoc, runTransaction, collection, addDoc, serverTimestamp, query, orderBy, limit, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyB_rZQ0-PTcw2u--0AjybYOBtWnoh2XxDk",
@@ -221,22 +374,62 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    const soundMove = new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav'], volume: 0.5 });
+    const soundCapture = new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/1110/1110-84.wav'], volume: 0.5 });
+
     let board = null;
     let game = new Chess();
     let gameId = null;
     let playerColor = null; 
-    let unsubscribe = null;
+    let unsubscribeGame = null;
+    let unsubscribeChat = null;
+    let gameClockInterval = null;
+    
+    let whiteTimeLeft = 600; 
+    let blackTimeLeft = 600;
     let myUid = localStorage.getItem("chess_uid") || "uid_" + Math.random().toString(36).substring(2, 11);
     localStorage.setItem("chess_uid", myUid);
 
-    // FIX: Block dynamic scrolling completely over touch boundaries on mobile views
-    document.getElementById('boardWrapper').addEventListener('touchmove', function(e) {
-      e.preventDefault();
-    }, { passive: false });
+    // --- Badge State Variables ---
+    let unreadChatCount = 0;
+    let isInitialChatLoad = true;
+
+    document.getElementById('boardWrapper').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+    // --- Update Badge Function ---
+    function updateChatBadge() {
+      const badge = document.getElementById('chat-badge');
+      if (unreadChatCount > 0) {
+        badge.classList.remove('hidden');
+        badge.innerText = unreadChatCount > 10 ? '10+' : unreadChatCount;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    window.switchHubTab = function(target) {
+      document.getElementById('tabMovesBtn').classList.remove('active');
+      document.getElementById('tabChatBtn').classList.remove('active');
+      document.getElementById('panelMoves').classList.remove('active');
+      document.getElementById('panelChat').classList.remove('active');
+      
+      if(target === 'moves') {
+        document.getElementById('tabMovesBtn').classList.add('active');
+        document.getElementById('panelMoves').classList.add('active');
+      } else {
+        document.getElementById('tabChatBtn').classList.add('active');
+        document.getElementById('panelChat').classList.add('active');
+        
+        // Reset unread counts when chat is opened
+        unreadChatCount = 0;
+        updateChatBadge();
+        scrollChatToBottom();
+      }
+    };
 
     window.startMatchmaking = async function() {
       const roomInput = document.getElementById("gameIdInput").value.trim().toLowerCase();
-      if (!roomInput) return alert("Provide a valid Room ID to access the match stream!");
+      if (!roomInput) return alert("Provide a room ID parameter!");
 
       gameId = roomInput;
       const gameRef = doc(db, "chess_games", gameId);
@@ -252,22 +445,24 @@
               turn: game.turn(),
               whitePlayer: assignedColor === 'white' ? myUid : null,
               blackPlayer: assignedColor === 'black' ? myUid : null,
-              ready: false,
+              whiteTime: 600,
+              blackTime: 600,
+              lastMoveFrom: '',
+              lastMoveTo: '',
+              drawOfferedBy: '',
+              gameStatus: 'active',
               lastUpdated: Date.now()
             });
             playerColor = assignedColor;
           } else {
             const data = docSnap.data();
-            
-            if (data.whitePlayer === myUid) {
-              playerColor = 'white';
-            } else if (data.blackPlayer === myUid) {
-              playerColor = 'black';
-            } else if (!data.whitePlayer) {
-              transaction.update(gameRef, { whitePlayer: myUid, ready: true });
+            if (data.whitePlayer === myUid) playerColor = 'white';
+            else if (data.blackPlayer === myUid) playerColor = 'black';
+            else if (!data.whitePlayer) {
+              transaction.update(gameRef, { whitePlayer: myUid });
               playerColor = 'white';
             } else if (!data.blackPlayer) {
-              transaction.update(gameRef, { blackPlayer: myUid, ready: true });
+              transaction.update(gameRef, { blackPlayer: myUid });
               playerColor = 'black';
             } else {
               playerColor = 'spectator';
@@ -275,35 +470,37 @@
           }
         });
 
-        initLiveSyncChannel();
-
+        initActiveChannels();
       } catch (error) {
-        console.error("Matchmaking transaction failed: ", error);
-        alert("Void pipeline error. Try changing room names.");
+        alert("Transaction layer error.");
       }
     };
 
-    function initLiveSyncChannel() {
+    function initActiveChannels() {
       const gameRef = doc(db, "chess_games", gameId);
 
-      unsubscribe = onSnapshot(gameRef, (docSnap) => {
-        if (!docSnap.exists()) return;
+      unsubscribeGame = onSnapshot(gameRef, (docSnap) => {
+        if (!docSnap.exists()) {
+          cleanupLocalSessionState();
+          return;
+        }
         const data = docSnap.data();
 
         if (data.whitePlayer && data.blackPlayer) {
           document.getElementById("waitingScreen").style.display = "none";
           document.getElementById("setupView").style.display = "none";
-          document.getElementById("mainTitle").style.display = "none"; 
-          
+          document.getElementById("mainTitle").style.display = "none";
+          document.getElementById("gameArena").style.display = window.innerWidth <= 850 ? "block" : "grid";
           document.body.classList.add("game-layout-active");
-          document.getElementById("boardWrapper").style.display = "block";
-          document.getElementById("gameActiveView").style.display = "block";
           
-          document.getElementById("roomDisplay").textContent = `ROOM: ${gameId.toUpperCase()}`;
-          document.getElementById("roleDisplay").textContent = `YOUR TEAM: ${playerColor.toUpperCase()}`;
+          document.getElementById("roomMetaDisplay").textContent = `ROOM: ${gameId.toUpperCase()} (${playerColor.toUpperCase()})`;
+
+          whiteTimeLeft = data.whiteTime;
+          blackTimeLeft = data.blackTime;
+          renderClockDisplays();
 
           if (!board) {
-            const config = {
+            board = Chessboard('board', {
               draggable: playerColor !== 'spectator',
               position: data.fen,
               orientation: playerColor === 'spectator' ? 'white' : playerColor,
@@ -311,117 +508,311 @@
               onDrop: onDrop,
               onSnapEnd: onSnapEnd,
               pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
-            };
-            board = Chessboard('board', config);
+            });
           }
 
           if (data.fen !== game.fen()) {
+            const tempGame = new Chess();
+            tempGame.load(data.fen);
+            if(game.history().length < tempGame.history().length) {
+              const history = tempGame.history({verbose: true});
+              const lastM = history[history.length - 1];
+              if(lastM && (lastM.san.includes('x') || lastM.flags.includes('e'))) soundCapture.play();
+              else soundMove.play();
+            }
             game.load(data.fen);
             board.position(data.fen, true);
+            rebuildMoveHistoryLog();
           }
-          updateStatus();
+
+          $('.square-55d63').removeClass('highlight-last-move');
+          if (data.lastMoveFrom && data.lastMoveTo) {
+            $('.square-' + data.lastMoveFrom).addClass('highlight-last-move');
+            $('.square-' + data.lastMoveTo).addClass('highlight-last-move');
+          }
+
+          if(data.gameStatus !== 'active') {
+            clearInterval(gameClockInterval);
+            document.getElementById("status").textContent = data.gameStatus.toUpperCase();
+            board.start(false);
+          } else {
+            updateStatusText();
+            handleIncomingDrawOffer(data.drawOfferedBy);
+          }
+
+          initClockEngine(data.turn);
 
         } else {
           if (playerColor !== 'spectator') {
             document.getElementById("waitingScreen").style.display = "flex";
             document.getElementById("waitingRoomDetails").textContent = `ROOM ID: ${gameId.toUpperCase()}`;
-            document.getElementById("boardWrapper").style.display = "none";
-            document.getElementById("gameActiveView").style.display = "none";
+            document.getElementById("gameArena").style.display = "none";
+          }
+        }
+      });
+
+      const chatRef = collection(db, "chess_games", gameId, "chat");
+      
+      // Reset Chat states for new game connection
+      isInitialChatLoad = true;
+      unreadChatCount = 0;
+      updateChatBadge();
+
+      unsubscribeChat = onSnapshot(query(chatRef, orderBy("timestamp", "asc"), limit(40)), (snapshot) => {
+        const container = document.getElementById("chatContainer");
+        container.innerHTML = "";
+        
+        // Rebuild chat messages UI
+        snapshot.forEach(doc => {
+          const m = doc.data();
+          const node = document.createElement("div");
+          node.className = "chat-msg";
+          node.innerHTML = `<span class="author-tag">${m.user.toUpperCase()}:</span> ${m.text}`;
+          container.appendChild(node);
+        });
+        scrollChatToBottom();
+
+        // Handle Unread Notification Logic
+        if (isInitialChatLoad) {
+          isInitialChatLoad = false;
+        } else {
+          // Identify only newly added messages from the snapshot
+          const newMessages = snapshot.docChanges().filter(change => change.type === 'added');
+          
+          if (newMessages.length > 0) {
+            // Check if the chat tab is currently inactive
+            const isChatActive = document.getElementById('tabChatBtn').classList.contains('active');
+            
+            if (!isChatActive) {
+              unreadChatCount += newMessages.length;
+              updateChatBadge();
+            }
           }
         }
       });
     }
 
-    function onDragStart(source, piece, position, orientation) {
-      if (game.game_over()) return false;
-      if (playerColor === 'spectator') return false;
+    function initClockEngine(activeTurnSignature) {
+      clearInterval(gameClockInterval);
+      const pClockNode = document.getElementById("clockPlayer");
+      const oClockNode = document.getElementById("clockOpponent");
+      pClockNode.classList.remove("active-turn");
+      oClockNode.classList.remove("active-turn");
 
-      if ((playerColor === 'white' && piece.search(/^b/) !== -1) ||
-          (playerColor === 'black' && piece.search(/^w/) !== -1)) {
-        return false;
+      const isWhitesTurn = activeTurnSignature === 'w';
+      if ((isWhitesTurn && playerColor === 'white') || (!isWhitesTurn && playerColor === 'black')) {
+        pClockNode.classList.add("active-turn");
+      } else if (playerColor !== 'spectator') {
+        oClockNode.classList.add("active-turn");
       }
 
-      if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
-          (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
-        return false;
+      gameClockInterval = setInterval(async () => {
+        if (isWhitesTurn) whiteTimeLeft--; else blackTimeLeft--;
+        renderClockDisplays();
+
+        if(whiteTimeLeft <= 0 || blackTimeLeft <= 0) {
+          clearInterval(gameClockInterval);
+          if(playerColor === (isWhitesTurn ? 'white' : 'black')) {
+            const victor = isWhitesTurn ? 'Black' : 'White';
+            await updateDoc(doc(db, "chess_games", gameId), {
+              gameStatus: `Game Over! ${victor} wins on time flags.`
+            });
+          }
+        }
+      }, 1000);
+    }
+
+    function renderClockDisplays() {
+      const formatTime = (s) => {
+        if(s < 0) s = 0;
+        const mins = Math.floor(s / 60);
+        const secs = s % 60;
+        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      };
+      if(playerColor === 'black') {
+        document.getElementById("clockPlayer").textContent = formatTime(blackTimeLeft);
+        document.getElementById("clockOpponent").textContent = formatTime(whiteTimeLeft);
+      } else {
+        document.getElementById("clockPlayer").textContent = formatTime(whiteTimeLeft);
+        document.getElementById("clockOpponent").textContent = formatTime(blackTimeLeft);
       }
     }
 
-    async function onDrop(source, target) {
+    function onDragStart(source, piece, position, orientation) {
+      if (game.game_over()) return false;
       const currentTurn = game.turn() === 'w' ? 'white' : 'black';
-      if (playerColor !== currentTurn) return 'snapback';
+      if (playerColor !== currentTurn) return false;
+      if ((playerColor === 'white' && piece.search(/^b/) !== -1) ||
+          (playerColor === 'black' && piece.search(/^w/) !== -1)) return false;
+    }
 
-      let move = game.move({
-        from: source,
-        to: target,
-        promotion: 'q' 
-      });
+    let pendingSourceSquare = '', pendingTargetSquare = '';
+    async function onDrop(source, target) {
+      pendingSourceSquare = source; pendingTargetSquare = target;
+      
+      const piece = game.get(source);
+      if (piece && piece.type === 'p' && (target.endsWith('8') || target.endsWith('1'))) {
+        const moves = game.moves({ square: source, verbose: true });
+        const isLegalPromo = moves.some(m => m.to === target && m.flags.includes('p'));
+        if (isLegalPromo) {
+          displayPromotionChoiceModal(piece.color);
+          return;
+        }
+      }
 
-      if (move === null) return 'snapback';
+      executeValidatedMove('q'); 
+    }
 
+    async function executeValidatedMove(promoPieceChoice) {
+      let move = game.move({ from: pendingSourceSquare, to: pendingTargetSquare, promotion: promoPieceChoice });
+      if (move === null) { board.position(game.fen()); return; }
+
+      clearInterval(gameClockInterval);
       const gameRef = doc(db, "chess_games", gameId);
       await updateDoc(gameRef, {
         fen: game.fen(),
         turn: game.turn(),
+        whiteTime: whiteTimeLeft,
+        blackTime: blackTimeLeft,
+        lastMoveFrom: pendingSourceSquare,
+        lastMoveTo: pendingTargetSquare,
+        drawOfferedBy: '', 
         lastUpdated: Date.now()
       });
-
-      updateStatus();
     }
 
-    function onSnapEnd() {
-      board.position(game.fen());
+    function displayPromotionChoiceModal(colorSymbol) {
+      const modal = document.getElementById("promoModal");
+      modal.style.display = "flex";
+      const p = colorSymbol === 'w' ? 'w' : 'b';
+      modal.innerHTML = `
+        <div class="promo-piece" onclick="selectPromoOption('q')"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/${p}Q.png"></div>
+        <div class="promo-piece" onclick="selectPromoOption('r')"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/${p}R.png"></div>
+        <div class="promo-piece" onclick="selectPromoOption('b')"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/${p}B.png"></div>
+        <div class="promo-piece" onclick="selectPromoOption('n')"><img src="https://chessboardjs.com/img/chesspieces/wikipedia/${p}N.png"></div>
+      `;
     }
 
-    function updateStatus() {
-      let status = '';
-      let moveColor = game.turn() === 'w' ? 'White' : 'Black';
+    window.selectPromoOption = function(pieceCode) {
+      document.getElementById("promoModal").style.display = "none";
+      executeValidatedMove(pieceCode);
+    };
 
-      if (game.in_checkmate()) {
-        status = `Game Over! ${moveColor} is locked in checkmate.`;
-      } else if (game.in_draw()) {
-        status = 'Game Over! Draw execution achieved.';
-      } else {
-        status = `${moveColor}'s Turn`;
-        if (game.in_check()) {
-          status += ` (${moveColor} is in Check!)`;
-        }
+    function onSnapEnd() { board.position(game.fen()); }
+
+    function updateStatusText() {
+      let s = ''; let c = game.turn() === 'w' ? 'White' : 'Black';
+      if (game.in_checkmate()) s = `Game Over! ${c} checkmated.`;
+      else if (game.in_draw()) s = 'Game Over! Draw execution accepted.';
+      else s = `${c}'s Turn ${game.in_check() ? ' (CHECK!)' : ''}`;
+      document.getElementById("status").textContent = s.toUpperCase();
+    }
+
+    function rebuildMoveHistoryLog() {
+      const target = document.getElementById("historyLogTarget");
+      target.innerHTML = "";
+      const history = game.history();
+      let rowCounter = 1;
+      for (let i = 0; i < history.length; i += 2) {
+        target.innerHTML += `
+          <div class="history-index">${rowCounter}.</div>
+          <div>${history[i]}</div>
+          <div>${history[i+1] || ''}</div>
+        `;
+        rowCounter++;
       }
-
-      document.getElementById("status").textContent = status.toUpperCase();
     }
 
-    window.exitGame = async function() {
-      if (unsubscribe) unsubscribe();
+    window.dispatchChatMessage = async function() {
+      const node = document.getElementById("chatInputMessage");
+      const text = node.value.trim();
+      if(!text) return;
+      node.value = "";
+      await addDoc(collection(db, "chess_games", gameId, "chat"), {
+        user: playerColor === 'spectator' ? 'Spectator' : playerColor,
+        text: text,
+        timestamp: serverTimestamp()
+      });
+    };
+
+    function scrollChatToBottom() {
+      const c = document.getElementById("chatContainer");
+      c.scrollTop = c.scrollHeight;
+    }
+
+    window.triggerResignation = async function() {
+      if(playerColor === 'spectator' || !gameId) return;
+      if(!confirm("Surrender your pieces to the void?")) return;
+      const victor = playerColor === 'white' ? 'Black' : 'White';
+      await updateDoc(doc(db, "chess_games", gameId), {
+        gameStatus: `Game Over! ${victor} wins by resignation.`
+      });
+    };
+
+    window.proposeDraw = async function() {
+      if(playerColor === 'spectator' || !gameId) return;
+      await updateDoc(doc(db, "chess_games", gameId), { drawOfferedBy: playerColor });
+      alert("Draw offer broadcasted.");
+    };
+
+    function handleIncomingDrawOffer(offeredByField) {
+      if(!offeredByField || offeredByField === playerColor || playerColor === 'spectator') return;
+      if(confirm(`Opponent (${offeredByField.toUpperCase()}) offers a draw. Accept?`)) {
+        updateDoc(doc(db, "chess_games", gameId), { gameStatus: 'Game Over! Draw mutually agreed.' });
+      }
+    }
+
+    window.exitGame = async function(shouldDemolishEntirely = false) {
+      clearInterval(gameClockInterval);
+      if (unsubscribeGame) unsubscribeGame();
+      if (unsubscribeChat) unsubscribeChat();
       
       if (gameId && playerColor !== 'spectator') {
         try {
           const gameRef = doc(db, "chess_games", gameId);
-          const updateFields = {};
-          if (playerColor === 'white') updateFields.whitePlayer = null;
-          if (playerColor === 'black') updateFields.blackPlayer = null;
-          updateFields.ready = false;
-          await updateDoc(gameRef, updateFields);
-        } catch(e) { console.log("Exit updates omitted safely."); }
+          
+          if (shouldDemolishEntirely) {
+            await deleteDoc(gameRef);
+          } else {
+            const docSnap = await getDoc(gameRef);
+            if (docSnap.exists()) {
+              const data = docSnap.data();
+              const updateFields = {};
+              if (playerColor === 'white') updateFields.whitePlayer = null;
+              if (playerColor === 'black') updateFields.blackPlayer = null;
+              
+              if ((playerColor === 'white' && !data.blackPlayer) || (playerColor === 'black' && !data.whitePlayer)) {
+                await deleteDoc(gameRef);
+              } else {
+                await updateDoc(gameRef, updateFields);
+              }
+            }
+          }
+        } catch(e) { console.error("Abolish execution error: ", e); }
       }
 
+      cleanupLocalSessionState();
+    };
+
+    function cleanupLocalSessionState() {
       game = new Chess();
-      if(board) {
-        board.destroy();
-        board = null;
-      }
-      
-      gameId = null;
+      if(board) { board.destroy(); board = null; }
+      gameId = null; 
       playerColor = null;
 
       document.body.classList.remove("game-layout-active");
       document.getElementById("waitingScreen").style.display = "none";
-      document.getElementById("boardWrapper").style.display = "none";
-      document.getElementById("gameActiveView").style.display = "none";
+      document.getElementById("gameArena").style.display = "none";
       document.getElementById("setupView").style.display = "block";
       document.getElementById("mainTitle").style.display = "block";
       document.getElementById("status").textContent = "Enter a Room ID above to begin your match...";
-    };
+      document.getElementById("historyLogTarget").innerHTML = "";
+      document.getElementById("chatContainer").innerHTML = "";
+      
+      // Reset Chat Notifications purely for local cleanup
+      unreadChatCount = 0;
+      updateChatBadge();
+    }
   </script>
 </body>
 </html>
